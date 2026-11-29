@@ -162,19 +162,7 @@ export default function AdminLoginPage() {
           </form>
 
           {/* Quick Demo Fill Helper */}
-          <div className="mt-6 pt-5 border-t border-ink-700/60 flex flex-col items-center">
-            <button
-              type="button"
-              onClick={handleFillDemo}
-              className="inline-flex items-center space-x-1.5 text-[11px] text-ink-400 hover:text-gold-400 transition-colors py-1 px-2.5 rounded-sm hover:bg-ink-700/40"
-            >
-              <KeyRound className="w-3.5 h-3.5 text-gold-500/80" />
-              <span>Fill Seed Admin Credentials</span>
-            </button>
-            <p className="text-[10px] text-ink-500 font-mono mt-2">
-              admin@vaylora.com &bull; Admin@123456
-            </p>
-          </div>
+  
         </div>
 
         {/* Security Notice */}

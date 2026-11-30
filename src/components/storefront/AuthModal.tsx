@@ -125,7 +125,7 @@ export const AuthModal: React.FC = () => {
         {/* Footer Note */}
         <div className="mt-6 pt-4 border-t border-line text-[11px] text-ink-500 flex items-center justify-center gap-1.5">
           <ShieldCheck className="w-3.5 h-3.5 text-gold-500" />
-          <span>Strictly Cash on Delivery · Your cart is automatically saved</span>
+          <span>Cash on Delivery</span>
         </div>
       </div>
     </div>

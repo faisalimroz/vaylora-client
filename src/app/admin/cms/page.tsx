@@ -67,6 +67,8 @@ interface HeroSlideData {
     alt?: string;
   };
   isActive?: boolean;
+  order?: number;
+  displayOrder?: number;
 }
 
 interface TrustItemData {
@@ -345,6 +347,13 @@ export default function AdminCMSPage() {
     }
   };
 
+  const normalizeHeroSlideOrder = (slides: HeroSlideData[]): HeroSlideData[] =>
+    slides.map((slide, idx) => ({
+      ...slide,
+      order: idx + 1,
+      displayOrder: idx + 1
+    }));
+
   const handleEditClick = (section: any) => {
     setEditingSection({ ...section });
     setSaveSuccess(false);
@@ -352,10 +361,16 @@ export default function AdminCMSPage() {
 
     if (section.sectionKey === 'hero') {
       const existing = section.contentData?.slides;
-      if (Array.isArray(existing) && existing.length >= 3) {
-        setHeroSlides(existing);
+      if (Array.isArray(existing) && existing.length > 0) {
+        setHeroSlides(
+          existing.map((slide: HeroSlideData, idx: number) => ({
+            ...slide,
+            order: slide.order ?? slide.displayOrder ?? idx + 1,
+            displayOrder: slide.displayOrder ?? slide.order ?? idx + 1
+          }))
+        );
       } else {
-        setHeroSlides(DEFAULT_HERO_SLIDES);
+        setHeroSlides(normalizeHeroSlideOrder(DEFAULT_HERO_SLIDES));
       }
     } else if (section.sectionKey === 'trust_strip') {
       const existing = section.contentData?.items;
@@ -378,11 +393,8 @@ export default function AdminCMSPage() {
 
   // Hero Slide Management Handlers
   const handleAddHeroSlide = () => {
-    if (heroSlides.length >= 5) {
-      setHeroSlideError('Maximum 5 Hero slides allowed. Edit or remove an existing slide.');
-      return;
-    }
     setHeroSlideError(null);
+    const nextOrder = heroSlides.length + 1;
     const newSlide: HeroSlideData = {
       id: `slide-${Date.now()}`,
       title: 'New Editorial Showcase',
@@ -399,39 +411,43 @@ export default function AdminCMSPage() {
         url: 'https://images.unsplash.com/photo-1507679799987-c73779587ccf?auto=format&fit=crop&q=80&w=1800',
         publicId: 'hero/default.jpg'
       },
-      isActive: true
+      isActive: true,
+      order: nextOrder,
+      displayOrder: nextOrder
     };
-    setHeroSlides([...heroSlides, newSlide]);
+    setHeroSlides(normalizeHeroSlideOrder([...heroSlides, newSlide]));
   };
 
   const handleRemoveHeroSlide = (index: number) => {
-    if (heroSlides.length <= 3) {
-      setHeroSlideError('Minimum 3 Hero slides required. You cannot delete below 3 slides.');
+    if (heroSlides.length <= 1) {
+      setHeroSlideError('At least 1 Hero slide is required.');
       return;
     }
     setHeroSlideError(null);
-    setHeroSlides(heroSlides.filter((_, idx) => idx !== index));
+    setHeroSlides(normalizeHeroSlideOrder(heroSlides.filter((_, idx) => idx !== index)));
   };
 
   const handleToggleSlideActive = (index: number) => {
     const slide = heroSlides[index];
     const activeCount = heroSlides.filter((s) => s.isActive !== false).length;
 
-    if (slide.isActive !== false && activeCount <= 3) {
-      setHeroSlideError('Minimum 3 active Hero slides required. Enable another slide before disabling this one.');
+    if (slide.isActive !== false && activeCount <= 1) {
+      setHeroSlideError('At least 1 active Hero slide is required. Enable another slide before disabling this one.');
       return;
     }
 
     setHeroSlideError(null);
-    const updated = [...heroSlides];
-    updated[index].isActive = !updated[index].isActive;
+    const updated = heroSlides.map((s, idx) =>
+      idx === index ? { ...s, isActive: s.isActive === false } : s
+    );
     setHeroSlides(updated);
   };
 
   const handleSlideChange = (index: number, field: keyof HeroSlideData, value: any) => {
     setHeroSlideError(null);
-    const updated = [...heroSlides];
-    (updated[index] as any)[field] = value;
+    const updated = heroSlides.map((s, idx) =>
+      idx === index ? { ...s, [field]: value } : s
+    );
     setHeroSlides(updated);
   };
 
@@ -443,7 +459,7 @@ export default function AdminCMSPage() {
     const updated = [...heroSlides];
     const [moved] = updated.splice(index, 1);
     updated.splice(targetIdx, 0, moved);
-    setHeroSlides(updated);
+    setHeroSlides(normalizeHeroSlideOrder(updated));
   };
 
   // Trust Strip Handlers
@@ -476,34 +492,31 @@ export default function AdminCMSPage() {
     // Validate Hero Carousel rule
     if (editingSection.sectionKey === 'hero') {
       const activeCount = heroSlides.filter((s) => s.isActive !== false).length;
-      if (heroSlides.length < 3) {
-        setHeroSlideError('Hero carousel requires at least 3 slides configured.');
+      if (heroSlides.length < 1) {
+        setHeroSlideError('Hero carousel requires at least 1 slide configured.');
         return;
       }
-      if (heroSlides.length > 5) {
-        setHeroSlideError('Hero carousel cannot exceed 5 slides.');
-        return;
-      }
-      if (activeCount < 3) {
-        setHeroSlideError('At least 3 Hero slides must be set to Active.');
+      if (activeCount < 1) {
+        setHeroSlideError('At least 1 Hero slide must be set to Active.');
         return;
       }
 
+      const orderedSlides = normalizeHeroSlideOrder(heroSlides);
       editingSection.contentData = {
         ...(editingSection.contentData || {}),
-        slides: heroSlides
+        slides: orderedSlides
       };
 
       // Sync root title and image with slide 1 for backward compatibility
-      if (heroSlides[0]) {
-        editingSection.title = heroSlides[0].title;
-        editingSection.subtitle = heroSlides[0].subtitle || '';
-        editingSection.badgeText = heroSlides[0].badgeText || '';
-        editingSection.description = heroSlides[0].description || '';
-        editingSection.ctaText = heroSlides[0].ctaText || '';
-        editingSection.ctaLink = heroSlides[0].ctaLink || '';
-        if (heroSlides[0].image) {
-          editingSection.images = [heroSlides[0].image];
+      if (orderedSlides[0]) {
+        editingSection.title = orderedSlides[0].title;
+        editingSection.subtitle = orderedSlides[0].subtitle || '';
+        editingSection.badgeText = orderedSlides[0].badgeText || '';
+        editingSection.description = orderedSlides[0].description || '';
+        editingSection.ctaText = orderedSlides[0].ctaText || '';
+        editingSection.ctaLink = orderedSlides[0].ctaLink || '';
+        if (orderedSlides[0].image) {
+          editingSection.images = [orderedSlides[0].image];
         }
       }
     } else if (editingSection.sectionKey === 'trust_strip') {
@@ -722,7 +735,7 @@ export default function AdminCMSPage() {
                     <h4 className="text-sm font-bold text-ink-900">{sec.sectionName}</h4>
                     {sec.sectionKey === 'hero' && (
                       <span className="text-[10px] bg-gold-500 text-white px-2 py-0.5 rounded-xs uppercase tracking-wider font-mono font-semibold">
-                        Dynamic Carousel (3–5 Slides · Photos & Videos)
+                        Dynamic Carousel (Unlimited Slides · Photos & Videos)
                       </span>
                     )}
                     {sec.sectionKey === 'trust_strip' && (
@@ -1214,17 +1227,17 @@ export default function AdminCMSPage() {
             )}
 
             <form onSubmit={handleSaveModal} className="space-y-6">
-              {/* 1. DYNAMIC HERO CAROUSEL MANAGER (3 to 5 Slides, Images & Videos) */}
+              {/* 1. DYNAMIC HERO CAROUSEL MANAGER (Unlimited Slides, Images & Videos) */}
               {editingSection.sectionKey === 'hero' ? (
                 <div className="space-y-6">
                   <div className="bg-cream/60 border border-line rounded-sm p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
                     <div>
                       <h4 className="text-xs font-bold uppercase tracking-wider text-ink-900 flex items-center gap-1.5">
                         <Sliders className="w-4 h-4 text-gold-500" />
-                        Hero Carousel Slides ({heroSlides.length} / 5 configured)
+                        Hero Carousel Slides ({heroSlides.length} configured)
                       </h4>
                       <p className="text-[11px] text-ink-600 mt-0.5">
-                        Minimum 3 and maximum 5 slides allowed. Support both images (3s auto-advance) and videos (plays until ended).
+                        Add any number of slides. Supports both images (16:8 cropper, 3s auto-advance) and videos (plays until ended).
                       </p>
                     </div>
 
@@ -1233,7 +1246,6 @@ export default function AdminCMSPage() {
                       variant="primary"
                       size="sm"
                       onClick={handleAddHeroSlide}
-                      disabled={heroSlides.length >= 5}
                       className="flex items-center space-x-1.5 whitespace-nowrap"
                     >
                       <Plus className="w-3.5 h-3.5" />
@@ -1318,9 +1330,9 @@ export default function AdminCMSPage() {
                               <button
                                 type="button"
                                 onClick={() => handleRemoveHeroSlide(idx)}
-                                disabled={heroSlides.length <= 3}
+                                disabled={heroSlides.length <= 1}
                                 className="p-1 text-ink-400 hover:text-rose-600 disabled:opacity-30"
-                                title={heroSlides.length <= 3 ? 'Minimum 3 slides required' : 'Delete Slide'}
+                                title={heroSlides.length <= 1 ? 'At least 1 slide required' : 'Delete Slide'}
                               >
                                 <Trash2 className="w-4 h-4" />
                               </button>

@@ -30,6 +30,8 @@ export interface HeroSlideItem {
     alt?: string;
   };
   isActive?: boolean;
+  order?: number;
+  displayOrder?: number;
 }
 
 interface HeroProps {
@@ -149,35 +151,21 @@ export const Hero: React.FC<HeroProps> = ({ sectionData }) => {
   const rawSlides = sectionData?.contentData?.slides;
 
   const activeSlides = useMemo(() => {
-    const slides = Array.isArray(rawSlides)
-      ? rawSlides.filter((slide) => slide.isActive !== false)
-      : [];
-
-    const combined = [...slides];
-
-    // Keep at least 3 slides by backfilling with defaults.
-    if (combined.length < 3) {
-      for (const defaultSlide of DEFAULT_SLIDES) {
-        if (combined.length >= 3) break;
-
-        const alreadyIncluded = combined.some(
-          (slide) =>
-            slide.id === defaultSlide.id ||
-            slide.title === defaultSlide.title,
-        );
-
-        if (!alreadyIncluded) {
-          combined.push(defaultSlide);
-        }
+    if (Array.isArray(rawSlides) && rawSlides.length > 0) {
+      const active = rawSlides.filter((slide) => slide.isActive !== false);
+      if (active.length > 0) {
+        return active;
       }
     }
 
-    return combined.slice(0, 5);
+    return DEFAULT_SLIDES;
   }, [rawSlides]);
 
   const [currentIndex, setCurrentIndex] = useState(0);
   const [isPaused, setIsPaused] = useState(false);
   const videoRefs = useRef<Record<number, HTMLVideoElement | null>>({});
+  const dotsContainerRef = useRef<HTMLDivElement | null>(null);
+  const dotButtonRefs = useRef<Record<number, HTMLButtonElement | null>>({});
 
   const totalSlides = activeSlides.length;
 
@@ -185,6 +173,20 @@ export const Hero: React.FC<HeroProps> = ({ sectionData }) => {
   useEffect(() => {
     setCurrentIndex((index) => (index >= totalSlides ? 0 : index));
   }, [totalSlides]);
+
+  // Keep the active pagination dot centered when there are many slides.
+  useEffect(() => {
+    const container = dotsContainerRef.current;
+    const activeDot = dotButtonRefs.current[currentIndex];
+    if (!container || !activeDot) return;
+
+    const targetLeft =
+      activeDot.offsetLeft - container.clientWidth / 2 + activeDot.clientWidth / 2;
+    container.scrollTo({
+      left: Math.max(0, targetLeft),
+      behavior: 'smooth',
+    });
+  }, [currentIndex, totalSlides]);
 
   const nextSlide = useCallback(() => {
     if (totalSlides <= 1) return;
@@ -270,6 +272,7 @@ export const Hero: React.FC<HeroProps> = ({ sectionData }) => {
                 src={mediaUrl}
                 muted
                 playsInline
+                loop={totalSlides === 1}
                 preload={isCurrent ? 'auto' : 'metadata'}
                 onEnded={() => {
                   if (index === currentIndex) nextSlide();
@@ -293,7 +296,7 @@ export const Hero: React.FC<HeroProps> = ({ sectionData }) => {
       })}
 
       {/* Hero content */}
-      <div className="relative z-20 max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 pb-16 lg:pb-24 w-full">
+      <div className="relative z-20 max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 pb-20 sm:pb-16 lg:pb-24 w-full">
         <div className="max-w-2xl text-left space-y-4">
           <div className="flex flex-wrap items-center gap-2">
             {currentSlide.badgeText && (
@@ -347,44 +350,61 @@ export const Hero: React.FC<HeroProps> = ({ sectionData }) => {
       </div>
 
       {/* Previous / next controls */}
-      <div className="absolute inset-y-0 left-4 right-4 z-30 flex items-center justify-between pointer-events-none">
-        <button
-          type="button"
-          onClick={prevSlide}
-          className="pointer-events-auto p-2.5 rounded-full bg-ink-900/40 hover:bg-ink-900/80 text-white/80 hover:text-white backdrop-blur border border-white/10 transition-all hover:scale-110 focus:outline-none"
-          aria-label="Previous slide"
-        >
-          <ChevronLeft className="w-5 h-5" />
-        </button>
+      {totalSlides > 1 && (
+        <div className="absolute inset-y-0 left-4 right-4 z-30 flex items-center justify-between pointer-events-none">
+          <button
+            type="button"
+            onClick={prevSlide}
+            className="pointer-events-auto p-2.5 rounded-full bg-ink-900/40 hover:bg-ink-900/80 text-white/80 hover:text-white backdrop-blur border border-white/10 transition-all hover:scale-110 focus:outline-none"
+            aria-label="Previous slide"
+          >
+            <ChevronLeft className="w-5 h-5" />
+          </button>
 
-        <button
-          type="button"
-          onClick={nextSlide}
-          className="pointer-events-auto p-2.5 rounded-full bg-ink-900/40 hover:bg-ink-900/80 text-white/80 hover:text-white backdrop-blur border border-white/10 transition-all hover:scale-110 focus:outline-none"
-          aria-label="Next slide"
-        >
-          <ChevronRight className="w-5 h-5" />
-        </button>
-      </div>
+          <button
+            type="button"
+            onClick={nextSlide}
+            className="pointer-events-auto p-2.5 rounded-full bg-ink-900/40 hover:bg-ink-900/80 text-white/80 hover:text-white backdrop-blur border border-white/10 transition-all hover:scale-110 focus:outline-none"
+            aria-label="Next slide"
+          >
+            <ChevronRight className="w-5 h-5" />
+          </button>
+        </div>
+      )}
 
       {/* Dots navigation */}
-      <div className="absolute bottom-6 right-6 lg:right-12 z-30 flex items-center bg-ink-900/60 backdrop-blur-md px-4 py-2 rounded-full border border-white/15">
-        <div className="flex items-center space-x-1.5">
-          {activeSlides.map((_, dotIndex) => (
-            <button
-              key={dotIndex}
-              type="button"
-              onClick={() => goToSlide(dotIndex)}
-              className={`h-1.5 rounded-full transition-all duration-300 focus:outline-none ${
-                dotIndex === currentIndex
-                  ? 'w-6 bg-gold-400'
-                  : 'w-2 bg-white/30 hover:bg-white/60'
-              }`}
-              aria-label={`Go to slide ${dotIndex + 1}`}
-            />
-          ))}
+      {totalSlides > 1 && (
+        <div className="absolute bottom-5 sm:bottom-6 inset-x-4 sm:inset-x-auto sm:right-6 lg:right-12 z-30 flex justify-center sm:justify-end pointer-events-none">
+          <div className="pointer-events-auto inline-flex items-center gap-2.5 max-w-full sm:max-w-[min(32rem,calc(100vw-3rem))] bg-ink-900/60 backdrop-blur-md px-3.5 py-2 rounded-full border border-white/15">
+            <div
+              ref={dotsContainerRef}
+              className="flex items-center gap-1.5 overflow-x-auto max-w-full [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
+            >
+              {activeSlides.map((_, dotIndex) => (
+                <button
+                  key={dotIndex}
+                  ref={(el) => {
+                    dotButtonRefs.current[dotIndex] = el;
+                  }}
+                  type="button"
+                  onClick={() => goToSlide(dotIndex)}
+                  className={`h-1.5 rounded-full flex-shrink-0 transition-all duration-300 focus:outline-none ${
+                    dotIndex === currentIndex
+                      ? 'w-6 bg-gold-400'
+                      : 'w-2 bg-white/30 hover:bg-white/60'
+                  }`}
+                  aria-label={`Go to slide ${dotIndex + 1}`}
+                />
+              ))}
+            </div>
+            {totalSlides > 5 && (
+              <span className="text-[10px] font-mono text-white/80 tabular-nums flex-shrink-0 pl-2 border-l border-white/15">
+                {currentIndex + 1}/{totalSlides}
+              </span>
+            )}
+          </div>
         </div>
-      </div>
+      )}
     </section>
   );
 };

@@ -64,9 +64,9 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
             </Link>
           </div>
 
-          <p className="text-[10px] text-ink-400 font-mono pt-2">
+          {/* <p className="text-[10px] text-ink-400 font-mono pt-2">
             Seed Credentials: admin@vaylora.com / Admin@123456
-          </p>
+          </p> */}
         </div>
       </div>
     );
